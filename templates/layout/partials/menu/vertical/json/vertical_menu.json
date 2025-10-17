@@ -1,0 +1,35 @@
+{
+  "menu": [
+    {
+      "url": "index",
+      "icon": "menu-icon tf-icons ri-home-smile-line",
+      "name": "Dashbord",
+      "slug": "index"
+    },
+    {
+      "url": "patients",
+      "icon": "menu-icon tf-icons ri-group-fill",
+      "name": "patients",
+      "slug": "patients"
+    },
+    {
+      "url": "services",
+      "icon": "menu-icon tf-icons ri-service-fill",
+      "name": "services",
+      "slug": "services",
+      "permission": "clinic.add_service"
+    },
+    {
+      "url": "appointments",
+      "icon": "menu-icon tf-icons ri-calendar-2-line",
+      "name": "appointments",
+      "slug": "appointments"
+    },
+    {
+      "url": "Financial_Reports",
+      "icon": "menu-icon tf-icons ri-money-dollar-circle-fill",
+      "name": "Financial Record",
+      "slug": "Financial_Reports"
+    }
+  ]
+}

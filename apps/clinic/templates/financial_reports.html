@@ -1,0 +1,291 @@
+{% extends layout_path %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}التقارير المالية{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">التقارير المالية</h5>
+    <div class="d-flex">
+      <button class="btn btn-outline-primary me-2" id="exportExcel">
+        <i class="ri-file-excel-2-line me-1"></i>
+      </button>
+      <!--
+      <button class="btn btn-outline-danger" id="exportPDF">
+        <i class="ri-file-pdf-line me-1"></i>
+      </button>
+      -->
+    </div>
+  </div>
+  
+  <!-- كروت الإحصائيات -->
+  <div class="card-body">
+    <div class="row g-4 mb-4">
+      <div class="col-sm-6 col-xl-3">
+        <div class="card card-border-shadow-primary h-100">
+          <div class="card-body">
+            <div class="d-flex align-items-center mb-2 pb-1">
+              <div class="avatar me-2">
+                <span class="avatar-initial rounded bg-label-primary">
+                  <i class="ri-calendar-line"></i>
+                </span>
+              </div>
+              <h4 class="ms-1 mb-0">{{ total_appointments }}</h4>
+            </div>
+            <p class="mb-1">إجمالي الحجوزات</p>
+            <p class="mb-0">
+              <span class="fw-medium me-1">100%</span>
+              <small class="text-muted">من إجمالي الفترة</small>
+            </p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="col-sm-6 col-xl-3">
+        <div class="card card-border-shadow-success h-100">
+          <div class="card-body">
+            <div class="d-flex align-items-center mb-2 pb-1">
+              <div class="avatar me-2">
+                <span class="avatar-initial rounded bg-label-success">
+                  <i class="ri-money-dollar-circle-line"></i>
+                </span>
+              </div>
+              <h4 class="ms-1 mb-0">{{ total_income|floatformat:2 }}</h4>
+            </div>
+            <p class="mb-1">المدفوعات</p>
+            <p class="mb-0">
+              <span class="fw-medium me-1">{{ total_income|floatformat:2 }}</span>
+              <small class="text-muted">$</small>
+            </p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="col-sm-6 col-xl-3">
+        <div class="card card-border-shadow-warning h-100">
+          <div class="card-body">
+            <div class="d-flex align-items-center mb-2 pb-1">
+              <div class="avatar me-2">
+                <span class="avatar-initial rounded bg-label-warning">
+                  <i class="ri-bill-line"></i>
+                </span>
+              </div>
+              <h4 class="ms-1 mb-0">{{ total_remaining|floatformat:2 }}</h4>
+            </div>
+            <p class="mb-1">المتبقي</p>
+            <p class="mb-0">
+              <span class="fw-medium me-1">{{ total_remaining|floatformat:2 }}</span>
+              <small class="text-muted">$</small>
+            </p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="col-sm-6 col-xl-3">
+        <div class="card card-border-shadow-info h-100">
+          <div class="card-body">
+            <div class="d-flex align-items-center mb-2 pb-1">
+              <div class="avatar me-2">
+                <span class="avatar-initial rounded bg-label-info">
+                  <i class="ri-calculator-line"></i>
+                </span>
+              </div>
+              <h4 class="ms-1 mb-0">{{ total_income|add:total_remaining|floatformat:2 }}</h4>
+            </div>
+            <p class="mb-1">الاجمالي</p>
+            <p class="mb-0">
+              <span class="fw-medium me-1">{{ total_income|add:total_remaining|floatformat:2 }}</span>
+              <small class="text-muted">$</small>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- أدوات البحث والتصفية -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-12">
+        <div class="card">
+          <div class="card-body">
+            <form id="filterForm">
+              <div class="row">
+                <div class="col-md-3">
+                  <label for="reportType" class="form-label">نوع التقرير</label>
+                  <select class="form-select" id="reportType" name="report_type">
+                    <option value="day" {% if report_type == 'day' %}selected{% endif %}>يومي</option>
+                    <option value="week" {% if report_type == 'week' %}selected{% endif %}>أسبوعي</option>
+                    <option value="month" {% if report_type == 'month' %}selected{% endif %}>شهري</option>
+                    <option value="year" {% if report_type == 'year' %}selected{% endif %}>سنوي</option>
+                    <option value="custom" {% if report_type == 'custom' %}selected{% endif %}>فترة مخصصة</option>
+                  </select>
+                </div>
+                
+                <div class="col-md-3" id="dateField">
+                  <label for="customDate" class="form-label">اختر التاريخ</label>
+                  <input type="date" class="form-control" id="customDate" name="custom_date" value="{{ custom_date }}">
+                </div>
+                
+                <div class="col-md-3 d-none" id="startDateField">
+                  <label for="startDate" class="form-label">من تاريخ</label>
+                  <input type="date" class="form-control" id="startDate" name="start_date" value="{{ start_date }}">
+                </div>
+                
+                <div class="col-md-3 d-none" id="endDateField">
+                  <label for="endDate" class="form-label">إلى تاريخ</label>
+                  <input type="date" class="form-control" id="endDate" name="end_date" value="{{ end_date }}">
+                </div>
+                
+                <div class="col-md-3 align-self-end">
+                  <button type="submit" class="btn btn-danger w-100">
+                    <i class="ri-search-line me-1"></i> بحث
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- جدول التقارير المالية -->
+    <div class="table-responsive">
+      <table class="table table-hover" id="financialTable">
+        <thead>
+          <tr>
+            <th width="5%">#</th>
+            <th width="15%">رقم الحجز</th>
+            <th width="20%">المريض</th>
+            <th width="20%">الخدمة</th>
+            <th width="10%">التاريخ</th>
+            <th width="10%">إجمالي الحجز</th>
+            <th width="10%">المدفوع</th>
+            <th width="10%">المتبقي</th>
+            <th width="10%">الحالة</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for appointment in appointments %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ appointment.appointment_number }}</td>
+            <td>
+              <div class="d-flex align-items-center">
+                <div class="avatar avatar-sm me-2">
+                  <span class="avatar-initial bg-label-primary rounded">{{ appointment.patient.name|slice:1 }}</span>
+                </div>
+                <span>{{ appointment.patient.name }}</span>
+              </div>
+            </td>
+            <td>
+              {% if appointment.service %}
+                {{ appointment.service.name }}
+              {% else %}
+                <span class="text-muted">غير محدد</span>
+              {% endif %}
+            </td>
+            <td>{{ appointment.created_at|date:"m-d" }}</td>
+            <td>{{ appointment.total_cost|floatformat:2 }} $</td>
+            <td>{{ appointment.paid_amount|floatformat:2 }} $</td>
+            <td>{{ appointment.remaining_amount|floatformat:2 }} $</td>
+            <td>
+              <span class="badge bg-label-{% if appointment.status == 'completed' %}success{% elif appointment.status == 'cancelled' %}danger{% else %}warning{% endif %}">
+                {{ appointment.get_status_display }}
+              </span>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="9" class="text-center py-4">لا توجد بيانات متاحة للعرض</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block vendor_js %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // التحكم في عرض حقول التاريخ حسب نوع التقرير
+  const reportType = document.getElementById('reportType');
+  const dateField = document.getElementById('dateField');
+  const startDateField = document.getElementById('startDateField');
+  const endDateField = document.getElementById('endDateField');
+  
+  function updateDateFields() {
+    if (reportType.value === 'custom') {
+      dateField.classList.add('d-none');
+      startDateField.classList.remove('d-none');
+      endDateField.classList.remove('d-none');
+    } else {
+      dateField.classList.remove('d-none');
+      startDateField.classList.add('d-none');
+      endDateField.classList.add('d-none');
+      
+      // تحديث نوع حقل التاريخ حسب نوع التقرير
+      if (reportType.value === 'year') {
+        document.getElementById('customDate').type = 'number';
+        document.getElementById('customDate').placeholder = 'أدخل السنة';
+      } else {
+        document.getElementById('customDate').type = 'date';
+      }
+    }
+  }
+  
+  reportType.addEventListener('change', updateDateFields);
+  updateDateFields();
+  
+  // تصدير إلى إكسل
+  document.getElementById('exportExcel').addEventListener('click', function() {
+    const table = document.getElementById('financialTable');
+    const workbook = XLSX.utils.table_to_book(table);
+    XLSX.writeFile(workbook, 'التقارير_المالية.xlsx');
+  });
+  
+  // تصدير إلى PDF
+  document.getElementById('exportPDF').addEventListener('click', function() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    doc.text('التقارير المالية - عيادة الأسنان', 14, 10);
+    doc.autoTable({
+      html: '#financialTable',
+      startY: 20,
+      styles: {
+        font: 'tajawal',
+        textDirection: 'rtl',
+      },
+      headStyles: {
+        fillColor: [218, 53, 69],
+        textColor: 255,
+      }
+    });
+    
+    doc.save('التقارير_المالية.pdf');
+  });
+  
+  // فلترة حسب الخدمة
+  document.getElementById('serviceFilter').addEventListener('change', function() {
+    const serviceId = this.value;
+    const rows = document.querySelectorAll('#financialTable tbody tr');
+    
+    rows.forEach(row => {
+      if (!serviceId || row.getAttribute('data-service-id') === serviceId) {
+        row.style.display = '';
+      } else {
+        row.style.display = 'none';
+      }
+    });
+  });
+});
+</script>
+{% endblock %}

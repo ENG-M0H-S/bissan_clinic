@@ -1,0 +1,483 @@
+{% extends layout_path %}
+{% load static %}
+{% load i18n %}
+{% block vendor_css %}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+{% endblock %}
+{% block title %}إدارة المرضى{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">المرضى</h5>
+    <!-- زر الإضافة مع التحقق من الصلاحية -->
+    {% if perms.clinic.add_patient %}
+    <button class="btn btn-danger" data-bs-toggle="offcanvas" data-bs-target="#offcanvasAddPatient">
+      <i class="ri-add-line me-1"></i> جديد
+    </button>
+    {% endif %}
+  </div>
+  
+  <!-- أدوات البحث والتصفية -->
+  <div class="card-body border-bottom">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="input-group">
+          <span class="input-group-text"><i class="ri-search-line"></i></span>
+          <input type="text" id="searchInput" class="form-control" placeholder="ابحث عن مريض...">
+        </div>
+      </div>
+      <div class="col-md-4">
+        <select id="genderFilter" class="form-select">
+          <option value="">كل الجنس</option>
+          <option value="male">ذكر</option>
+          <option value="female">أنثى</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button id="resetFilters" class="btn btn-outline-secondary w-100">
+          <i class="ri-refresh-line"></i> إعادة تعيين
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- جدول المرضى -->
+  <div class="table-responsive">
+    <table class="table table-hover" id="patientsTable">
+      <thead>
+        <tr>
+          <th width="5%">#</th>
+          <th width="25%">الاسم</th>
+          <th width="20%">الهاتف</th>
+          <th width="10%">العمر</th>
+          <th width="10%">الجنس</th>
+          <th width="10%">العنوان</th>
+          <th width="30%">الإجراءات</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for patient in patients %}
+        <tr id="row-{{ patient.id }}">
+          <td>{{ patient.id }}</td>
+          <td>
+            <div class="d-flex align-items-center">
+              <div class="avatar avatar-sm me-2">
+                <span class="avatar-initial bg-label-danger rounded">{{ patient.name|slice:1 }}</span>
+              </div>
+              <span>{{ patient.name }}</span>
+            </div>
+          </td>
+          <td>{{ patient.phone }}</td>
+          <td>
+            <span class="badge bg-label-info">{{ patient.age }}</span>
+          </td>
+          <td>
+            <span class="badge bg-label-{% if patient.gender == 'male' %}primary{% else %}danger{% endif %}">
+              {{ patient.get_gender_display }}
+            </span>
+          </td>
+          <td>
+            <span class="badge bg-label-info">{{ patient.address }}</span>
+          </td>
+          <td>
+            <div class="d-inline-block">
+              <!-- زر الحجز -->
+              {% if perms.clinic.add_appointment %}
+              <button class="btn btn-sm btn-icon btn-outline-success me-1" 
+                      onclick="addAppointment({{ patient.id }}, '{{ patient.name }}')"
+                      title="حجز جديد">
+                <i class="ri-calendar-2-line"></i>
+              </button>
+              {% endif %}
+
+              <!-- زر السجل الطبي -->
+              {% if perms.clinic.add_report %}
+              <button class="btn btn-sm btn-icon btn-outline-warning me-1" 
+                      onclick="viewMedicalRecord({{ patient.id }})"
+                      title="السجل الطبي">
+                <i class="ri-file-text-line"></i>
+              </button>
+              {% endif %}
+              
+              {% if perms.clinic.change_patient %}
+              <button class="btn btn-sm btn-icon btn-outline-primary me-1 edit-btn"
+                data-patient-id="{{ patient.id }}" 
+                data-name="{{ patient.name }}"
+                data-phone="{{ patient.phone }}"
+                data-age="{{ patient.age }}"
+                data-gender="{{ patient.gender }}"
+                data-address="{{ patient.address }}"
+                data-bs-toggle="offcanvas"
+                data-bs-target="#offcanvasAddPatient">
+                <i class="ri-pencil-line"></i>
+              </button>
+              {% endif %}
+              
+              {% if perms.clinic.delete_patient %}
+              <button class="btn btn-sm btn-icon btn-outline-danger" 
+                      onclick="deletePatient({{ patient.id }})"
+                      title="حذف">
+                <i class="ri-delete-bin-line"></i>
+              </button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr class="no-data-row">
+          <td colspan="6" class="text-center py-4">لا توجد بيانات متاحة</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  
+  
+</div>
+
+<!-- نافذة إضافة أو تعديل مريض -->
+{% if perms.clinic.add_patient or perms.clinic.change_patient %}
+<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasAddPatient" aria-labelledby="offcanvasAddPatientLabel">
+  <div class="offcanvas-header border-bottom">
+    <h5 id="offcanvasAddPatientLabel" class="offcanvas-title">إضافة مريض</h5>
+    <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body">
+    <form id="patientForm">
+      {% csrf_token %}
+      <input type="hidden" id="patient-id" name="patientId">
+      <div class="mb-3">
+        <label for="name" class="form-label">اسم المريض</label>
+        <input type="text" class="form-control" id="name" name="name" required>
+      </div>
+      <div class="mb-3">
+        <label for="phone" class="form-label">رقم الهاتف</label>
+        <input type="text" class="form-control" id="phone" name="phone" required>
+      </div>
+      <div class="mb-3">
+        <label for="age" class="form-label">العمر</label>
+        <input type="number" class="form-control" id="age" name="age" required>
+      </div>
+      <div class="mb-3">
+        <label for="gender" class="form-label">الجنس</label>
+        <select class="form-select" id="gender" name="gender" required>
+          <option value="male">ذكر</option>
+          <option value="female">أنثى</option>
+        </select>
+      </div>
+      <div class="mb-3">
+        <label for="address" class="form-label">العنوان</label>
+        <textarea class="form-control" id="address" name="address" rows="2"></textarea>
+      </div>
+      <button type="submit" class="btn btn-danger" id="patientActionButton">إضافة</button>
+      <button type="reset" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">إلغاء</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<!-- نافذة إضافة موعد (تظهر عند الضغط على زر الحجز في صفحة المرضى) -->
+{% if perms.clinic.add_appointment %}
+<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasAddAppointment" aria-labelledby="offcanvasAddAppointmentLabel">
+  <div class="offcanvas-header border-bottom">
+    <h5 id="offcanvasAddAppointmentLabel" class="offcanvas-title">حجز موعد جديد</h5>
+    <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body">
+    <form id="appointmentForm">
+      {% csrf_token %}
+      <input type="hidden" id="appointment-id" name="appointmentId">
+      <input type="hidden" id="patient-id" name="patient_id">
+      
+      <div class="mb-3">
+        <label class="form-label">المريض</label>
+        <input type="text" class="form-control" id="patient-name-display" readonly>
+      </div>
+
+      <div class="mb-3">
+        <label for="service-id" class="form-label">الخدمة <span class="text-danger">*</span></label>
+        <select class="form-select" id="service-id" name="service_id" required>
+          <option value="">اختر الخدمة</option>
+          {% for service in services %}
+          <option value="{{ service.id }}" data-price="{{ service.price }}">
+            {{ service.name }} ({{ service.price }} $)
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="mb-3">
+        <label for="paid-amount" class="form-label">المبلغ المدفوع ($) <span class="text-danger">*</span></label>
+        <input type="number" step="0.01" class="form-control" id="paid-amount" name="paid_amount" required>
+      </div>
+
+      <div class="d-flex justify-content-between">
+        <button type="submit" class="btn btn-success" id="appointmentActionButton">
+          <i class="ri-save-line me-1"></i> حفظ
+        </button>
+        <button type="reset" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">
+          <i class="ri-close-line me-1"></i> إلغاء
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block vendor_js %}
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+
+  document.addEventListener('DOMContentLoaded', function () {
+    // وظيفة التصفية
+    function filterTable() {
+      const searchText = $('#searchInput').val().toLowerCase();
+      const genderFilter = $('#genderFilter').val();
+      
+      let visibleCount = 0;
+      
+      // إخفاء رسالة "لا توجد نتائج مطابقة" إذا كانت موجودة
+      $('#noResultsRow').remove();
+      
+      $('#patientsTable tbody tr:not(.no-data-row)').each(function() {
+        const row = $(this);
+        const patientName = row.find('td:nth-child(2)').text().toLowerCase();
+        const patientPhone = row.find('td:nth-child(3)').text().toLowerCase();
+        const patientGender = row.find('td:nth-child(5) span').attr('class').includes('primary') ? 'male' : 'female';
+        
+        const matchesSearch = patientName.includes(searchText) || patientPhone.includes(searchText);
+        const matchesGender = !genderFilter || patientGender == genderFilter;
+        
+        if (matchesSearch && matchesGender) {
+          row.show();
+          visibleCount++;
+        } else {
+          row.hide();
+        }
+      });
+      
+      $('#showingCount').text(visibleCount);
+      
+      if (visibleCount === 0 && $('#patientsTable tbody tr:not(.no-data-row)').length > 0) {
+        $('#patientsTable tbody').append(
+          '<tr id="noResultsRow" class="no-data-row"><td colspan="6" class="text-center py-4">لا توجد نتائج مطابقة</td></tr>'
+        );
+      }
+    }
+    
+    // أحداث البحث والتصفية
+    $('#searchInput, #genderFilter').on('input change', filterTable);
+    
+    // إعادة تعيين الفلاتر
+    $('#resetFilters').click(function() {
+      $('#searchInput').val('');
+      $('#genderFilter').val('');
+      filterTable();
+    });
+
+    // عند الضغط على تعديل
+    document.querySelectorAll('.edit-btn').forEach(button => {
+      button.addEventListener('click', function () {
+        let patientId = this.getAttribute('data-patient-id');
+        let name = this.getAttribute('data-name');
+        let phone = this.getAttribute('data-phone');
+        let age = this.getAttribute('data-age');
+        let gender = this.getAttribute('data-gender');
+        let address = this.getAttribute('data-address');
+        
+        document.getElementById('patient-id').value = patientId;
+        document.getElementById('name').value = name;
+        document.getElementById('phone').value = phone;
+        document.getElementById('age').value = age;
+        document.getElementById('gender').value = gender;
+        document.getElementById('address').value = address;
+
+        if (patientId) {
+          document.getElementById('offcanvasAddPatientLabel').textContent = "تعديل مريض";
+          document.getElementById('patientActionButton').textContent = "تعديل";
+        } else {
+          document.getElementById('offcanvasAddPatientLabel').textContent = "إضافة مريض";
+          document.getElementById('patientActionButton').textContent = "إضافة";
+        }
+      });
+    });
+
+    // عند إرسال النموذج
+    document.getElementById("patientForm").addEventListener("submit", function (event) {
+      event.preventDefault();
+      
+      let patientId = document.getElementById("patient-id").value;
+      let name = document.getElementById("name").value.trim();
+      let phone = document.getElementById("phone").value.trim();
+      let age = document.getElementById("age").value;
+      let gender = document.getElementById("gender").value;
+      let address = document.getElementById("address").value.trim();
+      let csrfToken = document.querySelector("input[name=csrfmiddlewaretoken]").value;
+      
+      let formData = new FormData();
+      formData.append("name", name);
+      formData.append("phone", phone);
+      formData.append("age", age);
+      formData.append("gender", gender);
+      formData.append("address", address);
+      formData.append("patientId", patientId);
+      
+      let url = patientId ? "{% url 'edit_patient' %}" : "{% url 'add_patient' %}";
+      
+      fetch(url, {
+        method: "POST",
+        headers: { "X-CSRFToken": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+        body: formData
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          let offcanvas = bootstrap.Offcanvas.getInstance(document.getElementById("offcanvasAddPatient"));
+          offcanvas.hide();
+          location.reload();
+        } else {
+          alert("خطأ: " + (data.errors ? JSON.stringify(data.errors) : data.message));
+        }
+      })
+      .catch(error => console.error("Error:", error));
+    });
+  });
+
+  // حذف مريض
+  function deletePatient(patientId) {
+    if (confirm('هل أنت متأكد من أنك تريد حذف هذا المريض؟')) {
+      let csrfToken = document.querySelector('input[name=csrfmiddlewaretoken]').value;
+
+      fetch(`/patients/delete/${patientId}/`, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': csrfToken,
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          document.getElementById(`row-${patientId}`).remove();
+          alert(data.message);
+        } else {
+          alert('حدث خطأ: ' + data.error);
+        }
+      });
+    }
+  }
+
+  // عرض السجل الطبي (سيتم تجهيزها لاحقاً)
+  function viewMedicalRecord(patientId) {
+    window.location.href = `/patients/${patientId}/medical-record/`;
+  }
+
+ 
+  function addAppointment(patientId, patientName) {
+      if (!patientId) {
+          Swal.fire({
+              icon: 'error',
+              title: 'خطأ',
+              text: 'لم يتم تحديد المريض بشكل صحيح',
+              confirmButtonText: 'حسناً'
+          });
+          return;
+      }
+      
+      // تعبئة بيانات المريض
+      document.getElementById('patient-id').value = patientId;
+      document.getElementById('patient-name-display').value = patientName;
+      
+      // إعادة تعيين الحقول
+      document.getElementById('service-id').value = '';
+      document.getElementById('paid-amount').value = '';
+      
+      // عرض النافذة
+      var offcanvas = new bootstrap.Offcanvas(document.getElementById('offcanvasAddAppointment'));
+      offcanvas.show();
+      
+      document.getElementById('offcanvasAddAppointmentLabel').textContent = `حجز موعد جديد للمريض: ${patientName}`;
+  }
+
+  // تعديل حدث الإرسال
+  document.getElementById("appointmentForm").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      
+      const patientId = document.getElementById('patient-id').value;
+      const serviceId = document.getElementById('service-id').value;
+      const paidAmount = document.getElementById('paid-amount').value;
+      const csrfToken = document.querySelector("input[name=csrfmiddlewaretoken]").value;
+      
+      // التحقق من البيانات
+      if (!patientId || !serviceId || !paidAmount) {
+          Swal.fire({
+              icon: 'error',
+              title: 'خطأ',
+              text: 'جميع الحقول مطلوبة',
+              confirmButtonText: 'حسناً'
+          });
+          return;
+      }
+      
+      const submitBtn = document.getElementById('appointmentActionButton');
+      submitBtn.innerHTML = '<i class="ri-loader-4-line ri-spin me-1"></i> جاري الحفظ...';
+      submitBtn.disabled = true;
+      
+      try {
+          const response = await fetch("{% url 'add_appointment_from_patient' %}", {
+              method: "POST",
+              headers: { 
+                  "X-CSRFToken": csrfToken,
+                  "Content-Type": "application/json"
+              },
+              body: JSON.stringify({
+                  patient_id: patientId,
+                  service_id: serviceId,
+                  paid_amount: paidAmount
+              })
+          });
+          
+          const data = await response.json();
+          
+          if (data.success) {
+              const offcanvas = bootstrap.Offcanvas.getInstance(document.getElementById("offcanvasAddAppointment"));
+              offcanvas.hide();
+
+              Swal.fire({
+                  icon: 'success',
+                  title: 'نجاح',
+                  text: data.message,
+                  confirmButtonText: 'حسناً'
+              }).then(() => {
+                  const offcanvas = bootstrap.Offcanvas.getInstance(
+                      document.getElementById("offcanvasAddAppointment")
+                  );
+                  offcanvas.hide();
+                  // يمكنك إضافة أي تحديثات إضافية هنا
+              });
+          } else {
+              Swal.fire({
+                  icon: 'error',
+                  title: 'خطأ',
+                  text: data.message || 'حدث خطأ أثناء حفظ البيانات',
+                  confirmButtonText: 'حسناً'
+              });
+          }
+      } catch (error) {
+          Swal.fire({
+              icon: 'error',
+              title: 'خطأ',
+              text: 'حدث خطأ في الاتصال بالخادم',
+              confirmButtonText: 'حسناً'
+          });
+          console.error("Error:", error);
+      } finally {
+          submitBtn.innerHTML = '<i class="ri-save-line me-1"></i> حفظ';
+          submitBtn.disabled = false;
+      }
+  });
+
+</script>
+{% endblock %}

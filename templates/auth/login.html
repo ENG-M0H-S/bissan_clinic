@@ -1,0 +1,66 @@
+{% extends layout_path %}
+
+{% load static %}
+{% load i18n %}
+
+{% block title %}تسجيل الدخول - عيادة بيسان{% endblock %}
+
+{% block content %}
+<div class="authentication-wrapper authentication-cover">
+  <!-- Logo -->
+  <a href="{% url 'index' %}" class="auth-cover-brand d-flex align-items-center gap-2">
+    <span class="app-brand-logo demo">{% include 'partials/logo.html' %}</span>
+    <span class="app-brand-text demo text-heading fw-semibold">Bissan Clinic</span>
+  </a>
+  
+  <div class="authentication-inner row m-0">
+    <!-- الصورة الجانبية -->
+    <div class="d-none d-lg-flex col-lg-7 col-xl-8 align-items-center justify-content-center p-12 pb-2">
+      <img src="{% static 'img/dental-clinic.jpg' %}" class="auth-cover-illustration w-80" alt="عيادة الأسنان" />
+    </div>
+
+    <!-- نموذج تسجيل الدخول -->
+    <div class="d-flex col-12 col-lg-5 col-xl-4 align-items-center authentication-bg position-relative py-sm-12 px-12 py-6">
+      <div class="w-px-400 mx-auto pt-5 pt-lg-0">
+        <h4 class="mb-1">مرحباً بك في نظام عيادة بيسان</h4>
+        <p class="mb-5">الرجاء تسجيل الدخول باستخدام بياناتك</p>
+        
+        {% if messages %}
+          {% for message in messages %}
+          <div class="alert {% if message.tags == 'success' %}alert-success{% elif message.tags == 'error' %}alert-danger{% endif %}">
+            {{ message }}
+          </div>
+          {% endfor %}
+        {% endif %}
+        
+        <form id="formAuthentication" method="post" action="{% url 'login' %}">
+          {% csrf_token %}
+          
+          <div class="form-floating form-floating-outline mb-4">
+            <input type="text" class="form-control" id="username" name="username" 
+                   placeholder="اسم المستخدم" required autofocus />
+            <label for="username">اسم المستخدم</label>
+          </div>
+          
+          <div class="mb-4">
+            <div class="form-password-toggle">
+              <div class="input-group input-group-merge">
+                <div class="form-floating form-floating-outline">
+                  <input type="password" id="password" class="form-control" name="password" 
+                         placeholder="كلمة المرور" required />
+                  <label for="password">كلمة المرور</label>
+                </div>
+                <span class="input-group-text cursor-pointer"><i class="ri-eye-off-line"></i></span>
+              </div>
+            </div>
+          </div>
+          
+          <button class="btn btn-primary d-grid w-100" type="submit">
+            <i class="ri-login-box-line me-1"></i> تسجيل الدخول
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

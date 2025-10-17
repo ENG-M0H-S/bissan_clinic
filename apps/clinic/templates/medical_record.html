@@ -1,0 +1,347 @@
+{% extends layout_path %}
+{% load static %}
+{% load i18n %}
+
+{% block title %}السجل الطبي للمريض{% endblock %}
+
+{% block css %}
+<style>
+  /* ألوان الحالات */
+  .badge-status-pending { background-color: #ffc107; color: #000; }
+  .badge-status-completed { background-color: #198754; color: #fff; }
+  .badge-status-cancelled { background-color: #dc3545; color: #fff; }
+  .badge-status-confirmed { background-color: #0d6efd; color: #fff; }
+  
+  /* تحسينات التصميم */
+  .patient-header {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    border-radius: 0.5rem;
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  
+  .accordion-item {
+    margin-bottom: 0.75rem;
+    border-radius: 0.5rem !important;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  }
+  
+  .accordion-button:not(.collapsed) {
+    background-color: rgba(13, 110, 253, 0.1);
+    color: #0d6efd;
+  }
+  
+  .report-card {
+    border-left: 4px solid #0d6efd;
+    height: 100%;
+  }
+  
+  .appointment-card {
+    border-left: 4px solid #6c757d;
+    height: 100%;
+  }
+  
+  /* تحسينات للهواتف */
+  @media (max-width: 768px) {
+    .info-item {
+      margin-bottom: 1rem;
+    }
+    
+    .filter-form .col-md-4 {
+      margin-bottom: 1rem;
+    }
+  }
+  
+  /* تأثيرات تفاعلية */
+  .accordion-button:hover {
+    background-color: #f8f9fa;
+  }
+  
+  .no-records {
+    text-align: center;
+    padding: 2rem;
+    background-color: #f8f9fa;
+    border-radius: 0.5rem;
+  }
+  
+  .back-btn {
+    transition: all 0.3s ease;
+  }
+  
+  .back-btn:hover {
+    transform: translateX(-3px);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center border-bottom">
+    <div class="d-flex align-items-center">
+      <a href="{% url 'patients_list' %}" class="back-btn me-3 text-primary">
+        <i class="ri-arrow-left-line fs-4"></i>
+      </a>
+      <div>
+        <h5 class="mb-0">السجل الطبي للمريض: <span class="text-primary">{{ patient.name }}</span></h5>
+        <small class="text-muted">رقم المريض: {{ patient.id }}</small>
+      </div>
+    </div>
+    <div>
+      <span class="badge bg-light text-dark me-2">
+        <i class="ri-user-line me-1"></i> العمر: {{ patient.age }}
+      </span>
+      <span class="badge bg-{% if patient.gender == 'male' %}primary{% else %}danger{% endif %}">
+        <i class="ri-{% if patient.gender == 'male' %}gender-male{% else %}gender-female{% endif %}-line me-1"></i>
+        {{ patient.get_gender_display }}
+      </span>
+    </div>
+  </div>
+  
+  <!-- أدوات البحث والتصفية -->
+  <div class="card-body border-bottom">
+    <form method="get" class="row g-3 filter-form" id="filterForm">
+      <div class="col-md-3">
+        <label class="form-label small text-muted">حالة الحجز</label>
+        <select name="status" class="form-select" id="statusFilter">
+          <option value="">كل الحالات</option>
+          {% for status in status_choices %}
+          <option value="{{ status.0 }}" {% if current_status == status.0 %}selected{% endif %}>
+            {{ status.1 }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small text-muted">الخدمة</label>
+        <select name="service" class="form-select" id="serviceFilter">
+          <option value="">كل الخدمات</option>
+          {% for service in services %}
+          <option value="{{ service.id }}" {% if current_service == service.id|stringformat:"s" %}selected{% endif %}>
+            {{ service.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small text-muted">بحث في التقارير</label>
+        <div class="input-group">
+          <span class="input-group-text bg-white"><i class="ri-search-line"></i></span>
+          <input type="text" name="search" class="form-control" placeholder="ابحث في التقارير..." value="{{ current_search }}" id="searchInput">
+        </div>
+      </div>
+      <div class="col-md-2 d-flex align-items-end">
+        <button type="submit" class="btn btn-primary w-100">
+          <i class="ri-filter-line me-1"></i> تطبيق
+        </button>
+      </div>
+    </form>
+  </div>
+  
+  <!-- معلومات المريض -->
+  <div class="card-body">
+    <div class="row mb-4 g-3">
+      <div class="col-md-4">
+        <div class="d-flex align-items-center bg-light p-3 rounded">
+          <i class="ri-phone-line text-primary me-2 fs-5"></i>
+          <div>
+            <small class="text-muted d-block">رقم الهاتف</small>
+            <strong>{{ patient.phone }}</strong>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-8">
+        <div class="d-flex align-items-center bg-light p-3 rounded">
+          <i class="ri-map-pin-line text-primary me-2 fs-5"></i>
+          <div>
+            <small class="text-muted d-block">العنوان</small>
+            <strong>{{ patient.address|default:"غير محدد" }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- التاريخ الطبي -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="mb-0">
+        <i class="ri-history-line me-2 text-primary"></i> التاريخ الطبي
+      </h5>
+      <small class="text-muted">إجمالي الحجوزات: {{ medical_history|length }}</small>
+    </div>
+    
+    {% if medical_history %}
+    <div class="accordion" id="medicalAccordion">
+      {% for record in medical_history %}
+      <div class="accordion-item medical-record" 
+           data-status="{{ record.appointment.status }}"
+           data-service="{{ record.appointment.service.id }}"
+           data-search="{{ record.appointment.service.name }} {{ record.report.findings|default:'' }} {{ record.report.treatment|default:'' }}">
+        <h2 class="accordion-header" id="heading-{{ record.appointment.id }}">
+          <button class="accordion-button collapsed py-3" type="button" data-bs-toggle="collapse" 
+                  data-bs-target="#collapse-{{ record.appointment.id }}" aria-expanded="false" 
+                  aria-controls="collapse-{{ record.appointment.id }}">
+            <div class="d-flex justify-content-between w-100 align-items-center">
+              <div class="d-flex align-items-center">
+                <div class="me-3">
+                  <i class="ri-calendar-event-line text-muted"></i>
+                </div>
+                <div>
+                  <h6 class="mb-0">{{ record.appointment.service.name }}</h6>
+                  <small class="text-muted">{{ record.appointment.created_at|date:"Y-m-d" }}</small>
+                </div>
+              </div>
+              <span class="badge 
+                {% if record.appointment.status == 'pending' %}bg-label-warning
+                {% elif record.appointment.status == 'completed' %}bg-label-success
+                {% else %}bg-label-danger{% endif %}">
+                {{ record.appointment.get_status_display }}
+            </span>
+            </div>
+          </button>
+        </h2>
+        <div id="collapse-{{ record.appointment.id }}" class="accordion-collapse collapse" 
+             aria-labelledby="heading-{{ record.appointment.id }}" data-bs-parent="#medicalAccordion">
+          <div class="accordion-body pt-3">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <div class="card h-100 appointment-card">
+                  <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">تفاصيل الحجز</h6>
+                    <span class="badge bg-light text-dark">
+                      #{{ record.appointment.appointment_number }}
+                    </span>
+                  </div>
+                  <div class="card-body">
+                    <ul class="list-unstyled mb-0">
+                      <li class="mb-2 d-flex">
+                        <span class="fw-bold me-2" style="min-width: 80px;">التاريخ:</span>
+                        <span>{{ record.appointment.created_at|date:"Y-m-d H:i" }}</span>
+                      </li>
+                      <li class="mb-2 d-flex">
+                        <span class="fw-bold me-2" style="min-width: 80px;">الخدمة:</span>
+                        <span>{{ record.appointment.service.name }}</span>
+                      </li>
+                      <li class="mb-2 d-flex">
+                        <span class="fw-bold me-2" style="min-width: 80px;">الحالة:</span>
+                          <span class="badge 
+                            {% if record.appointment.status == 'pending' %}bg-label-warning
+                            {% elif record.appointment.status == 'completed' %}bg-label-success
+                            {% else %}bg-label-danger{% endif %}">
+                            {{ record.appointment.get_status_display }}
+                          </span>
+                        </span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="col-md-6">
+                {% if record.report %}
+                <div class="card h-100 report-card">
+                  <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">التقرير الطبي</h6>
+                    {% if record.report.doctor %}
+                    <small class="text-muted">الطبيب: {{ record.report.doctor.name }}</small>
+                    {% endif %}
+                  </div>
+                  <div class="card-body">
+                    <div class="mb-3">
+                      <h6 class="fw-bold d-flex align-items-center">
+                        <i class="ri-file-text-line me-2 text-primary"></i> النتائج:
+                      </h6>
+                      <div class="ps-3 mt-2 bg-light p-2 rounded">
+                        {{ record.report.findings|linebreaksbr|default:"لا توجد نتائج مسجلة" }}
+                      </div>
+                    </div>
+                    <div class="mb-3">
+                      <h6 class="fw-bold d-flex align-items-center">
+                        <i class="ri-medicine-bottle-line me-2 text-primary"></i> العلاج:
+                      </h6>
+                      <div class="ps-3 mt-2 bg-light p-2 rounded">
+                        {{ record.report.treatment|linebreaksbr|default:"لا يوجد علاج مسجل" }}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                {% else %}
+                <div class="alert alert-warning h-100 d-flex flex-column justify-content-center">
+                  <div class="text-center">
+                    <i class="ri-alert-line fs-3 mb-2 text-warning"></i>
+                    <h6>لا يوجد تقرير لهذا الحجز</h6>
+                  </div>
+                </div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="no-records">
+      <i class="ri-file-search-line fs-1 text-muted mb-3"></i>
+      <h5 class="text-muted">لا يوجد سجل طبي لهذا المريض</h5>
+      <a href="{% url 'patients_list' %}" class="btn btn-outline-primary mt-3">
+        <i class="ri-arrow-left-line me-1"></i> العودة لقائمة المرضى
+      </a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // فلترة تلقائية عند تغيير القيم
+  const statusFilter = document.getElementById('statusFilter');
+  const serviceFilter = document.getElementById('serviceFilter');
+  const searchInput = document.getElementById('searchInput');
+  const filterForm = document.getElementById('filterForm');
+  
+  // فلترة تلقائية عند تغيير القيم
+  [statusFilter, serviceFilter, searchInput].forEach(element => {
+    element.addEventListener('change', function() {
+      filterForm.submit();
+    });
+  });
+  
+  // فلترة بدون إعادة تحميل الصفحة (لتحسين الأداء)
+  function liveFilter() {
+    const statusValue = statusFilter.value.toLowerCase();
+    const serviceValue = serviceFilter.value;
+    const searchValue = searchInput.value.toLowerCase();
+    
+    document.querySelectorAll('.medical-record').forEach(record => {
+      const recordStatus = record.getAttribute('data-status');
+      const recordService = record.getAttribute('data-service');
+      const recordSearch = record.getAttribute('data-search').toLowerCase();
+      
+      const statusMatch = !statusValue || recordStatus === statusValue;
+      const serviceMatch = !serviceValue || recordService === serviceValue;
+      const searchMatch = !searchValue || recordSearch.includes(searchValue);
+      
+      if (statusMatch && serviceMatch && searchMatch) {
+        record.style.display = 'block';
+      } else {
+        record.style.display = 'none';
+      }
+    });
+  }
+  
+  // تفعيل البحث المباشر عند الكتابة (مع تأخير 300 مللي ثانية)
+  let searchTimer;
+  searchInput.addEventListener('input', function() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(liveFilter, 300);
+  });
+  
+  // يمكنك تفعيل هذا الجزء إذا كنت تريد فلترة بدون إعادة تحميل الصفحة
+  // [statusFilter, serviceFilter].forEach(element => {
+  //   element.addEventListener('change', liveFilter);
+  // });
+});
+</script>
+{% endblock %}
